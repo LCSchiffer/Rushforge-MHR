@@ -1,0 +1,24 @@
+{
+  "name": "rushforge-mhr",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/LCSchiffer/Rushforge-MHR.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/LCSchiffer/Rushforge-MHR/issues"
+  },
+  "homepage": "https://github.com/LCSchiffer/Rushforge-MHR#readme",
+  "dependencies": {
+    "playwright": "^1.66.1"
+  }
+}

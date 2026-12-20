@@ -1,0 +1,8 @@
+[
+  {
+    "method": "GET",
+    "url": "https://www.marvelherorush.com/en/cards",
+    "postData": null,
+    "sample": "<!DOCTYPE html><html  data-capo=\"\"><head><meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no\">\n<title>Marvel – Hero Rush Trading Card Game-Cardlist</title>\n<script src=\"https://hm.baidu.com/hm.js?0143ae65315771f24e8b8ba4982c4442\"></script>\n<style>:host,:root{--van-black:#000;--van-white:#fff;--van-gray-1:#f7f8fa;--van-gray-2:#f2f3f5;--van-gray-3:#ebedf0;--van-gray-4:#dcdee0;--van-gray-5:#c8c9cc;--van-gray-6:#969799;--van-gray-7:#646566;--van-gray-8:#323233;--van-red:#ee0a24;--van-blue:#1989fa;--van-orange:#ff976a;--van-orange-dark:#ed6a0c;--van-orange-light:#fffbe8;--van-green:#07c160;--van-gradient-red:linear-gradient("
+  }
+]

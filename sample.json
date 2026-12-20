@@ -1,0 +1,65 @@
+{
+  "current_page": 1,
+  "list": [
+    {
+      "attack_range": "1",
+      "attribute": "Red",
+      "card_no": "BP01-001",
+      "card_type": "character",
+      "effect": "TRIG【FIELD】：When this card enters the field by calling, you prune 1 of your opponent's characters with LvX or below in the field. X is the number of the cards you retreat by calling this card.",
+      "environment": "S1",
+      "feature": "Human/Avengers",
+      "id": "6a86a6bc9da74fc0904ed860",
+      "image": {
+        "key": "6a86a5c79da74fc0904ed738",
+        "url": "https://marvel-tcg.janime.cn/6a86a5c79da74fc0904ed738",
+        "variants": {
+          "large": {
+            "height": 0,
+            "url": "https://marvel-tcg.janime.cn/6a86a5c79da74fc0904ed738?imageView2/2/w/960/q/80/format/webp/ignore-error/1",
+            "width": 0
+          },
+          "medium": {
+            "height": 0,
+            "url": "https://marvel-tcg.janime.cn/6a86a5c79da74fc0904ed738?imageView2/2/w/640/q/80/format/webp/ignore-error/1",
+            "width": 0
+          },
+          "original": {
+            "height": 0,
+            "url": "https://marvel-tcg.janime.cn/6a86a5c79da74fc0904ed738",
+            "width": 0
+          },
+          "small": {
+            "height": 0,
+            "url": "https://marvel-tcg.janime.cn/6a86a5c79da74fc0904ed738?imageView2/2/w/320/q/80/format/webp/ignore-error/1",
+            "width": 0
+          },
+          "thumbnail": {
+            "height": 0,
+            "url": "https://marvel-tcg.janime.cn/6a86a5c79da74fc0904ed738?imageView2/2/w/160/q/80/format/webp/ignore-error/1",
+            "width": 0
+          },
+          "xlarge": {
+            "height": 0,
+            "url": "https://marvel-tcg.janime.cn/6a86a5c79da74fc0904ed738?imageView2/2/w/1440/q/80/format/webp/ignore-error/1",
+            "width": 0
+          },
+          "xxlarge": {
+            "height": 0,
+            "url": "https://marvel-tcg.janime.cn/6a86a5c79da74fc0904ed738?imageView2/2/w/1920/q/80/format/webp/ignore-error/1",
+            "width": 0
+          }
+        }
+      },
+      "language": "en",
+      "level": "6",
+      "name": "「Antimatter」Iron Man",
+      "power": "6500",
+      "product_series": "BP01",
+      "rarity": "UR"
+    }
+  ],
+  "page_count": 857,
+  "page_size": 1,
+  "total": 857
+}
