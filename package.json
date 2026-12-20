@@ -4,7 +4,8 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "update-cards": "node ../fetch_all.mjs && cp ../cards.json ./assets/cards.json"
   },
   "repository": {
     "type": "git",

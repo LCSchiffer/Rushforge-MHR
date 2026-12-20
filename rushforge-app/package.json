@@ -8,6 +8,7 @@
     "expo-image": "~58.0.19",
     "expo-sharing": "~58.0.24",
     "expo-status-bar": "~58.0.6",
+    "expo-updates": "~58.0.24",
     "react": "19.3.0",
     "react-native": "0.88.2",
     "react-native-view-shot": "6.1.1",
@@ -21,7 +22,8 @@
     "start": "expo start",
     "android": "expo start --android",
     "ios": "expo start --ios",
-    "web": "expo start --web"
+    "web": "expo start --web",
+    "update-cards": "node ../fetch_all.mjs && cp ../cards.json ./assets/cards.json"
   },
   "private": true
 }

@@ -1,11 +1,11 @@
 {
   "expo": {
-    "name": "rushforge-app",
-    "slug": "rushforge-app",
+    "name": "RushForge",
+    "slug": "rushforge-mhr",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "dark",
     "ios": {
       "supportsTablet": true
     },
@@ -24,6 +24,22 @@
     "plugins": [
       "expo-image",
       "expo-sharing"
-    ]
+    ],
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#090d16"
+    },
+    "extra": {
+      "eas": {
+        "projectId": "dd9f5853-7ab1-48cc-8e1e-e9a2e70a0674"
+      }
+    },
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/dd9f5853-7ab1-48cc-8e1e-e9a2e70a0674"
+    }
   }
 }
