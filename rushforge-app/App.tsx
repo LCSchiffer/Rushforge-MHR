@@ -663,6 +663,7 @@ export default function App() {
   const [authUser, setAuthUser] = useState<User | null>(null);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [syncNudgeDismissed, setSyncNudgeDismissed] = useState(false);
+  const [infoModalTab, setInfoModalTab] = useState<'about' | 'privacy' | null>(null);
   const [authMode, setAuthMode] = useState<'signin' | 'signup'>('signin');
   const [authEmail, setAuthEmail] = useState('');
   const [authPassword, setAuthPassword] = useState('');
@@ -2129,7 +2130,94 @@ export default function App() {
             />
           </View>
         )}
+
+        {/* Footer Bar (About, Privacy, Disclaimer) */}
+        <View style={styles.footerBar}>
+          <Text style={styles.footerCopy}>Unofficial fan tool • Not affiliated with Marvel</Text>
+          <View style={styles.footerLinks}>
+            <Pressable onPress={() => setInfoModalTab('about')}>
+              <Text style={styles.footerLinkText}>About</Text>
+            </Pressable>
+            <Text style={styles.footerDot}>•</Text>
+            <Pressable onPress={() => setInfoModalTab('privacy')}>
+              <Text style={styles.footerLinkText}>Privacy Policy</Text>
+            </Pressable>
+          </View>
+        </View>
       </View>
+
+      {/* ================= MODAL: ABOUT & PRIVACY POLICY ================= */}
+      <Modal
+        visible={!!infoModalTab}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setInfoModalTab(null)}
+      >
+        <View style={styles.modalBackdrop}>
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            onPress={() => setInfoModalTab(null)}
+          />
+          <View style={styles.modalCard}>
+            <View style={styles.authSwitchRow}>
+              <Pressable
+                style={[styles.authSwitchBtn, infoModalTab === 'about' && styles.authSwitchActive]}
+                onPress={() => setInfoModalTab('about')}
+              >
+                <Text style={styles.actionText}>About & Disclaimer</Text>
+              </Pressable>
+              <Pressable
+                style={[styles.authSwitchBtn, infoModalTab === 'privacy' && styles.authSwitchActive]}
+                onPress={() => setInfoModalTab('privacy')}
+              >
+                <Text style={styles.actionText}>Privacy Policy</Text>
+              </Pressable>
+            </View>
+
+            <ScrollView style={{ marginTop: 12, maxHeight: 380 }} showsVerticalScrollIndicator={false}>
+              {infoModalTab === 'about' ? (
+                <View style={{ gap: 10 }}>
+                  <Text style={styles.modalTitle}>About RushForge</Text>
+                  <Text style={styles.infoBody}>
+                    RushForge is a free, fan-made deck builder, card database, and binder tracker built for Marvel Hero Rush TCG players.
+                  </Text>
+                  <Text style={styles.infoHeading}>Fan-Site Disclaimer</Text>
+                  <Text style={styles.infoBody}>
+                    RushForge is an unofficial fan project and is not affiliated with, endorsed by, or sponsored by Marvel or the official publishers of Marvel Hero Rush. All card images, character names, and trademarks are the property of their respective owners and are used for informational and deck-building purposes.
+                  </Text>
+                  <Text style={styles.infoHeading}>Contact</Text>
+                  <Text style={styles.infoBody}>
+                    For feedback, bug reports, or account inquiries, reach out at: support@rushforge.app
+                  </Text>
+                </View>
+              ) : (
+                <View style={{ gap: 10 }}>
+                  <Text style={styles.modalTitle}>Privacy Policy</Text>
+                  <Text style={styles.modalMeta}>Last updated: December 2026</Text>
+                  <Text style={styles.infoHeading}>1. Information We Collect</Text>
+                  <Text style={styles.infoBody}>
+                    Guest mode stores your decks and binder locally in your browser. If you create an optional account, we store your email address and synced deck/binder data securely using Supabase.
+                  </Text>
+                  <Text style={styles.infoHeading}>2. Advertising & Cookies</Text>
+                  <Text style={styles.infoBody}>
+                    We may display ads through Google AdSense. Third-party vendors, including Google, use cookies to serve ads based on a user's prior visits to this site or other websites. You may opt out of personalized advertising by visiting Google Ads Settings (adssettings.google.com).
+                  </Text>
+                  <Text style={styles.infoHeading}>3. Data Deletion</Text>
+                  <Text style={styles.infoBody}>
+                    You can clear your local data at any time via your browser settings. To request deletion of your cloud account and saved data, contact us at support@rushforge.app.
+                  </Text>
+                </View>
+              )}
+            </ScrollView>
+
+            <View style={styles.modalActions}>
+              <Pressable style={styles.closeBtn} onPress={() => setInfoModalTab(null)}>
+                <Text style={styles.actionText}>Close</Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
 
       {/* ================= MODAL: ACCOUNT & CLOUD SYNC ================= */}
       <Modal
@@ -3166,4 +3254,23 @@ const styles = StyleSheet.create({
   removeBtn: { backgroundColor: '#334155', padding: 12, borderRadius: 10, alignItems: 'center' },
   closeBtn: { backgroundColor: '#1e293b', padding: 12, borderRadius: 10, alignItems: 'center' },
   actionText: { color: '#fff', fontWeight: '700', fontSize: 13 },
+
+  footerBar: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderTopWidth: 1,
+    borderTopColor: '#1e293b',
+    backgroundColor: '#090d16',
+  },
+  footerCopy: { color: '#64748b', fontSize: 11 },
+  footerLinks: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  footerLinkText: { color: '#94a3b8', fontSize: 11, fontWeight: '700' },
+  footerDot: { color: '#475569', fontSize: 11 },
+  infoHeading: { color: '#f8fafc', fontSize: 14, fontWeight: '800', marginTop: 4 },
+  infoBody: { color: '#cbd5e1', fontSize: 13, lineHeight: 19 },
 });
