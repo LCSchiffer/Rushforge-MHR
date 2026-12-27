@@ -16,11 +16,13 @@ import {
   View,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import type { User } from '@supabase/supabase-js';
 import { Image } from 'expo-image';
 import * as Sharing from 'expo-sharing';
 import ViewShot from 'react-native-view-shot';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
+import { supabase } from './supabase';
 
 const CARDS_DATA_URL =
   'https://raw.githubusercontent.com/LCSchiffer/mhr-card-data/refs/heads/main/cards.json';
@@ -657,6 +659,19 @@ export default function App() {
   const [backupRestoreText, setBackupRestoreText] = useState('');
   const [toast, setToast] = useState<string | null>(null);
 
+  // Auth & Cloud Sync state
+  const [authUser, setAuthUser] = useState<User | null>(null);
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [syncNudgeDismissed, setSyncNudgeDismissed] = useState(false);
+  const [authMode, setAuthMode] = useState<'signin' | 'signup'>('signin');
+  const [authEmail, setAuthEmail] = useState('');
+  const [authPassword, setAuthPassword] = useState('');
+  const [authLoading, setAuthLoading] = useState(false);
+  const [authError, setAuthError] = useState<string | null>(null);
+  const [syncStatus, setSyncStatus] = useState<'idle' | 'syncing' | 'synced' | 'error'>('idle');
+  const cloudReadyRef = useRef(false);
+  const syncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
   // Test Hand Simulator state
   const [testHandOpen, setTestHandOpen] = useState(false);
   const [simHand, setSimHand] = useState<Card[]>([]);
@@ -683,6 +698,164 @@ export default function App() {
   const showToast = (msg: string) => {
     setToast(msg);
     setTimeout(() => setToast(null), 2400);
+  };
+
+  // Listen for Supabase Auth session changes
+  useEffect(() => {
+    if (!supabase) return;
+    supabase.auth.getSession().then(({ data }) => {
+      setAuthUser(data.session?.user ?? null);
+    });
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, session) => {
+      setAuthUser(session?.user ?? null);
+    });
+    return () => subscription.unsubscribe();
+  }, []);
+
+  // Load cloud data on sign-in (or upload local guest data on first sign-up)
+  useEffect(() => {
+    if (!supabase || !authUser) {
+      cloudReadyRef.current = false;
+      setSyncStatus('idle');
+      return;
+    }
+
+    let cancelled = false;
+    const loadCloudData = async () => {
+      setSyncStatus('syncing');
+      const { data, error } = await supabase!
+        .from('user_data')
+        .select('decks, collection')
+        .eq('user_id', authUser.id)
+        .maybeSingle();
+
+      if (cancelled) return;
+      if (error) {
+        setSyncStatus('error');
+        return;
+      }
+
+      if (data) {
+        restoreBackup(
+          Array.isArray(data.decks) ? (data.decks as Deck[]) : [],
+          data.collection && typeof data.collection === 'object'
+            ? (data.collection as Record<string, number>)
+            : {}
+        );
+        setSyncStatus('synced');
+      } else {
+        const current = useDeckStore.getState();
+        const { error: upsertErr } = await supabase!.from('user_data').upsert({
+          user_id: authUser.id,
+          decks: current.decks,
+          collection: current.collection || {},
+          updated_at: new Date().toISOString(),
+        });
+        if (!cancelled) {
+          setSyncStatus(upsertErr ? 'error' : 'synced');
+        }
+      }
+      cloudReadyRef.current = true;
+    };
+
+    loadCloudData();
+    return () => {
+      cancelled = true;
+    };
+  }, [authUser?.id]);
+
+  // Auto-save decks & binder to Supabase (debounced)
+  useEffect(() => {
+    if (!supabase || !authUser || !cloudReadyRef.current) return;
+    if (syncTimerRef.current) clearTimeout(syncTimerRef.current);
+
+    setSyncStatus('syncing');
+    syncTimerRef.current = setTimeout(async () => {
+      const { error } = await supabase!.from('user_data').upsert({
+        user_id: authUser.id,
+        decks,
+        collection,
+        updated_at: new Date().toISOString(),
+      });
+      setSyncStatus(error ? 'error' : 'synced');
+    }, 1200);
+
+    return () => {
+      if (syncTimerRef.current) clearTimeout(syncTimerRef.current);
+    };
+  }, [decks, collection, authUser?.id]);
+
+  const handleAuthSubmit = async () => {
+    if (!supabase) {
+      setAuthError('Cloud accounts are not configured yet.');
+      return;
+    }
+    const email = authEmail.trim();
+    if (!email || !authPassword) {
+      setAuthError('Please enter both email and password.');
+      return;
+    }
+    if (authPassword.length < 6) {
+      setAuthError('Password must be at least 6 characters.');
+      return;
+    }
+
+    setAuthLoading(true);
+    setAuthError(null);
+    try {
+      if (authMode === 'signup') {
+        const { data, error } = await supabase.auth.signUp({ email, password: authPassword });
+        if (error) {
+          setAuthError(error.message);
+        } else if (data.session) {
+          setAuthEmail('');
+          setAuthPassword('');
+          setAuthModalOpen(false);
+          showToast('Account created & synced!');
+        } else {
+          setAuthError('Check your email to confirm your account, then log in.');
+        }
+      } else {
+        const { error } = await supabase.auth.signInWithPassword({
+          email,
+          password: authPassword,
+        });
+        if (error) {
+          setAuthError(error.message);
+        } else {
+          setAuthEmail('');
+          setAuthPassword('');
+          setAuthModalOpen(false);
+          showToast('Signed in! Syncing decks...');
+        }
+      }
+    } catch {
+      setAuthError('Authentication failed. Please try again.');
+    } finally {
+      setAuthLoading(false);
+    }
+  };
+
+  const handleManualSync = async () => {
+    if (!supabase || !authUser) return;
+    setSyncStatus('syncing');
+    const { error } = await supabase.from('user_data').upsert({
+      user_id: authUser.id,
+      decks,
+      collection,
+      updated_at: new Date().toISOString(),
+    });
+    setSyncStatus(error ? 'error' : 'synced');
+    showToast(error ? 'Cloud sync failed' : 'Synced to cloud!');
+  };
+
+  const handleSignOut = async () => {
+    if (!supabase) return;
+    await supabase.auth.signOut();
+    setAuthModalOpen(false);
+    showToast('Signed out');
   };
 
   // Auto-import shared ?deck=... URL once cards are loaded
@@ -1512,6 +1685,23 @@ export default function App() {
             >
               <Text style={styles.tabText}>Binder</Text>
             </Pressable>
+            {supabase && (
+              <Pressable
+                onPress={() => {
+                  setAuthError(null);
+                  setAuthModalOpen(true);
+                }}
+                style={[styles.tabBtn, authUser ? styles.accountBtnSignedIn : styles.accountBtn]}
+              >
+                <Text style={styles.tabText}>
+                  {authUser
+                    ? syncStatus === 'syncing'
+                      ? 'Sync...'
+                      : '☁ Account'
+                    : 'Sign In'}
+                </Text>
+              </Pressable>
+            )}
           </View>
         </View>
 
@@ -1520,6 +1710,36 @@ export default function App() {
             <Text style={styles.toastText}>{toast}</Text>
           </View>
         )}
+
+        {supabase &&
+          !authUser &&
+          !syncNudgeDismissed &&
+          (tab === 'decks' || tab === 'binder') &&
+          (decks.length > 0 || totalOwnedCopies > 0) && (
+            <View style={styles.syncNudgeBanner}>
+              <Text style={styles.syncNudgeText}>
+                Saved only on this browser. Sign in to sync across devices.
+              </Text>
+              <View style={styles.syncNudgeActions}>
+                <Pressable
+                  style={styles.syncNudgeBtn}
+                  onPress={() => {
+                    setAuthMode('signup');
+                    setAuthError(null);
+                    setAuthModalOpen(true);
+                  }}
+                >
+                  <Text style={styles.syncNudgeBtnText}>Sign In</Text>
+                </Pressable>
+                <Pressable
+                  onPress={() => setSyncNudgeDismissed(true)}
+                  style={styles.syncNudgeClose}
+                >
+                  <Text style={styles.syncNudgeCloseText}>✕</Text>
+                </Pressable>
+              </View>
+            </View>
+          )}
 
         {/* ================= TAB 1 & 3: CARD VIEWER / BINDER ================= */}
         {(tab === 'cards' || tab === 'binder') && (
@@ -1910,6 +2130,126 @@ export default function App() {
           </View>
         )}
       </View>
+
+      {/* ================= MODAL: ACCOUNT & CLOUD SYNC ================= */}
+      <Modal
+        visible={authModalOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setAuthModalOpen(false)}
+      >
+        <View style={styles.modalBackdrop}>
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            onPress={() => setAuthModalOpen(false)}
+          />
+          <View style={styles.modalCard}>
+            {authUser ? (
+              <>
+                <Text style={styles.modalTitle}>RushForge Account</Text>
+                <Text style={styles.modalMeta}>{authUser.email}</Text>
+
+                <View style={styles.syncStatusBox}>
+                  <Text style={styles.syncStatusText}>
+                    Cloud Sync:{' '}
+                    {syncStatus === 'syncing'
+                      ? 'Syncing...'
+                      : syncStatus === 'synced'
+                      ? '✓ Up to date'
+                      : syncStatus === 'error'
+                      ? '⚠ Sync error (tap Sync Now)'
+                      : 'Ready'}
+                  </Text>
+                  <Text style={styles.modalMeta}>
+                    {decks.length} deck(s) • {totalOwnedCopies} binder card(s)
+                  </Text>
+                </View>
+
+                <View style={styles.modalActions}>
+                  <Pressable style={styles.addBtn} onPress={handleManualSync}>
+                    <Text style={styles.actionText}>Sync Now</Text>
+                  </Pressable>
+                  <Pressable style={styles.clearBtn} onPress={handleSignOut}>
+                    <Text style={styles.clearBtnText}>Sign Out</Text>
+                  </Pressable>
+                  <Pressable style={styles.closeBtn} onPress={() => setAuthModalOpen(false)}>
+                    <Text style={styles.actionText}>Close</Text>
+                  </Pressable>
+                </View>
+              </>
+            ) : (
+              <>
+                <Text style={styles.modalTitle}>
+                  {authMode === 'signin' ? 'Sign In to RushForge' : 'Create Account'}
+                </Text>
+                <Text style={styles.modalMeta}>
+                  Sync your decks and binder automatically across all your devices.
+                </Text>
+
+                <View style={styles.authSwitchRow}>
+                  <Pressable
+                    style={[styles.authSwitchBtn, authMode === 'signin' && styles.authSwitchActive]}
+                    onPress={() => {
+                      setAuthMode('signin');
+                      setAuthError(null);
+                    }}
+                  >
+                    <Text style={styles.actionText}>Log In</Text>
+                  </Pressable>
+                  <Pressable
+                    style={[styles.authSwitchBtn, authMode === 'signup' && styles.authSwitchActive]}
+                    onPress={() => {
+                      setAuthMode('signup');
+                      setAuthError(null);
+                    }}
+                  >
+                    <Text style={styles.actionText}>Sign Up</Text>
+                  </Pressable>
+                </View>
+
+                <TextInput
+                  value={authEmail}
+                  onChangeText={setAuthEmail}
+                  placeholder="Email address"
+                  placeholderTextColor="#64748b"
+                  autoCapitalize="none"
+                  keyboardType="email-address"
+                  style={[styles.searchInput, { marginTop: 12 }]}
+                />
+                <TextInput
+                  value={authPassword}
+                  onChangeText={setAuthPassword}
+                  placeholder="Password (min 6 characters)"
+                  placeholderTextColor="#64748b"
+                  secureTextEntry
+                  style={[styles.searchInput, { marginTop: 8 }]}
+                />
+
+                {authError && <Text style={styles.authErrorText}>{authError}</Text>}
+
+                <View style={styles.modalActions}>
+                  <Pressable style={styles.closeBtn} onPress={() => setAuthModalOpen(false)}>
+                    <Text style={styles.actionText}>Cancel</Text>
+                  </Pressable>
+                  <Pressable
+                    style={[styles.addBtn, authLoading && styles.tileBtnDisabled]}
+                    disabled={authLoading}
+                    onPress={handleAuthSubmit}
+                  >
+                    <Text style={styles.actionText}>
+                      {authLoading
+                        ? 'Please wait...'
+                        : authMode === 'signin'
+                        ? 'Log In'
+                        : 'Create Account'}
+                    </Text>
+                  </Pressable>
+                </View>
+              </>
+            )}
+          </View>
+        </View>
+      </Modal>
 
       {/* ================= MODAL: BACKUP & RESTORE ================= */}
       <Modal
@@ -2371,9 +2711,58 @@ const styles = StyleSheet.create({
     backgroundColor: '#1e293b',
   },
   tabBtnActive: { backgroundColor: '#2563eb' },
+  accountBtn: { backgroundColor: '#334155' },
+  accountBtnSignedIn: { backgroundColor: '#065f46' },
   tabText: { color: '#f8fafc', fontWeight: '700', fontSize: 12 },
   toast: { backgroundColor: '#2563eb', padding: 8, alignItems: 'center' },
   toastText: { color: '#fff', fontWeight: '700', fontSize: 12 },
+
+  authSwitchRow: {
+    flexDirection: 'row',
+    gap: 6,
+    marginTop: 12,
+    backgroundColor: '#1e293b',
+    padding: 4,
+    borderRadius: 10,
+  },
+  authSwitchBtn: {
+    flex: 1,
+    paddingVertical: 8,
+    borderRadius: 7,
+    alignItems: 'center',
+  },
+  authSwitchActive: { backgroundColor: '#2563eb' },
+  authErrorText: { color: '#f87171', fontSize: 12, fontWeight: '600', marginTop: 10 },
+  syncStatusBox: {
+    backgroundColor: '#1e293b',
+    padding: 12,
+    borderRadius: 10,
+    marginTop: 12,
+    gap: 4,
+  },
+  syncStatusText: { color: '#4ade80', fontSize: 13, fontWeight: '700' },
+  syncNudgeBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+    backgroundColor: '#172554',
+    borderBottomWidth: 1,
+    borderBottomColor: '#1d4ed8',
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+  },
+  syncNudgeText: { color: '#bfdbfe', fontSize: 12, fontWeight: '600', flex: 1 },
+  syncNudgeActions: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  syncNudgeBtn: {
+    backgroundColor: '#2563eb',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 6,
+  },
+  syncNudgeBtnText: { color: '#fff', fontSize: 11, fontWeight: '700' },
+  syncNudgeClose: { paddingHorizontal: 6, paddingVertical: 4 },
+  syncNudgeCloseText: { color: '#93c5fd', fontSize: 13, fontWeight: '700' },
 
   controls: { padding: 10, gap: 8, borderBottomWidth: 1, borderBottomColor: '#1e293b' },
   searchRow: { flexDirection: 'row', gap: 6, alignItems: 'center' },
